@@ -1,0 +1,38 @@
+/* Shared subtitle look. Variables are set by subtitle.js applyTextStyle(). */
+.sub-box {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.sub-text {
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  font-weight: var(--font-weight);
+  color: var(--color);
+  line-height: var(--line-height);
+  text-align: var(--align);
+  text-shadow: var(--shadow);
+  -webkit-text-stroke: var(--stroke);
+  paint-order: stroke fill;
+  background: var(--box-bg);
+  padding: var(--box-padding);
+  border-radius: var(--box-radius);
+  box-sizing: border-box;
+}
+/* Keep only the newest lines: overflow is cut at the top, inside the padding. */
+.sub-clip {
+  max-height: calc(var(--max-lines) * var(--line-height) * var(--font-size));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.sub-text.empty { display: none; }
+.sub-inner { display: block; }
+.sub-text .seg.partial { opacity: var(--partial-opacity); }
+
+/* Wrapping: CJK breaks between characters, Latin between words. */
+[data-wrap="auto"] .sub-inner[data-script="cjk"],
+[data-wrap="char"] .sub-inner { word-break: break-all; line-break: strict; }
+[data-wrap="auto"] .sub-inner[data-script="latin"],
+[data-wrap="word"] .sub-inner { word-break: normal; overflow-wrap: anywhere; }

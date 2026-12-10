@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>即時字幕控制台</title>
+<link rel="stylesheet" href="/static/control.css">
+</head>
+<body>
+<header>
+  <h1>即時字幕控制台</h1>
+  <div class="chips">
+    <span class="chip" id="conn">連線中…</span>
+    <span class="chip" id="engine"></span>
+    <span class="chip" id="latency">延遲 —</span>
+    <span class="chip warn hidden" id="fallback">已切換到離線引擎</span>
+  </div>
+</header>
+
+<main>
+  <section class="card live">
+    <h2>講中控制</h2>
+    <button id="pause" class="big">暫停辨識</button>
+    <div class="row">
+      <button id="visible">隱藏字幕</button>
+      <button id="clear">清除畫面字幕</button>
+      <button id="edit">位置編輯模式</button>
+    </div>
+    <label class="field">投影語言
+      <div class="seg-buttons" id="proj-langs"></div>
+    </label>
+    <div class="row">
+      <label class="field">講者語言
+        <select id="source-lang"></select>
+      </label>
+      <label class="field">投影螢幕
+        <select id="display"></select>
+      </label>
+    </div>
+    <p class="note" id="source-note"></p>
+  </section>
+
+  <section class="card engine">
+    <h2>引擎與硬體</h2>
+    <p class="hw" id="hw-summary">偵測中…</p>
+    <p class="note" id="hw-preset"></p>
+    <label class="field">引擎模式
+      <div class="seg-buttons" id="modes"></div>
+    </label>
+    <p class="note warn-text hidden" id="mode-note"></p>
+    <p class="engine-status" id="engine-status"></p>
+    <div id="mic-block">
+      <div class="row">
+        <label class="field grow">麥克風
+          <select id="mic"></select>
+        </label>
+        <button id="mic-refresh" title="重新偵測麥克風">重新偵測</button>
+      </div>
+      <div class="meter" title="麥克風音量"><div class="meter-fill" id="meter-fill"></div></div>
+      <p class="note warn-text hidden" id="mic-error"></p>
+    </div>
+    <p class="note hidden" id="audio-note"></p>
+  </section>
+
+  <section class="card recent">
+    <h2>最近 5 句（只有講者看得到）</h2>
+    <ol id="recent"></ol>
+    <p class="note" id="audience"></p>
+  </section>
+
+  <section class="card style">
+    <h2>字幕外觀</h2>
+    <div class="row">
+      <label class="field">設定檔
+        <select id="profile"></select>
+      </label>
+      <button id="dup">複製</button>
+      <button id="export">匯出</button>
+      <label class="button">匯入<input type="file" id="import" accept="application/json" hidden></label>
+    </div>
+    <div class="preview-wrap" id="preview-wrap">
+      <iframe id="preview" title="字幕預覽" tabindex="-1"></iframe>
+    </div>
+    <div class="row">
+      <span class="note">預覽語言</span>
+      <div class="seg-buttons" id="preview-langs"></div>
+    </div>
+    <form id="style-form" autocomplete="off"></form>
+    <div class="row"><button id="save" class="primary">儲存外觀</button><span class="note" id="save-note"></span></div>
+  </section>
+
+  <section class="card info">
+    <h2>快捷鍵</h2>
+    <dl id="hotkeys"></dl>
+    <h2>引擎事件</h2>
+    <ul id="events"></ul>
+    <h2>說明</h2>
+    <p class="note">少數使用「獨佔全螢幕」的影片播放器或遊戲，字幕層蓋不過去。請改用無邊框全螢幕，或在 PowerPoint 內嵌影片播放。</p>
+  </section>
+</main>
+<script type="module" src="/static/control.js"></script>
+</body>
+</html>

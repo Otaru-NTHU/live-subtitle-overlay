@@ -1,0 +1,14 @@
+{
+  "name": "live-subtitle-overlay-shell",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electron shell: overlay window, control window, tray, global shortcuts, core process",
+  "main": "main.js",
+  "scripts": {
+    "dev": "electron .",
+    "dev:mock": "electron . --mock"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0"
+  }
+}

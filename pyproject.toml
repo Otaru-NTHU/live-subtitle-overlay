@@ -1,0 +1,43 @@
+[project]
+name = "live-subtitle-overlay"
+version = "0.1.0"
+description = "Live speech translation subtitles overlaid on any fullscreen presentation"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "numpy>=2.0",
+    "keyring>=25",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# Offline ASR + microphone. Silero VAD runs on onnxruntime (pulled in by
+# faster-whisper), so no torch.
+local = [
+    "faster-whisper>=1.1",
+    "sounddevice>=0.5",
+]
+# CUDA 12 runtime DLLs for faster-whisper on NVIDIA GPUs (Windows/Linux).
+cuda = [
+    "nvidia-cublas-cu12>=12.4,<12.9.3; sys_platform == 'win32' or sys_platform == 'linux'",
+    "nvidia-cudnn-cu12>=9,<10; sys_platform == 'win32' or sys_platform == 'linux'",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+package = false
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

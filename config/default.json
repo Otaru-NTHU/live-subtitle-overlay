@@ -1,0 +1,111 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "session": {
+    "source_lang": "zh-TW",
+    "projection_lang": "en",
+    "target_langs": ["zh-TW", "en", "ja"]
+  },
+  "languages": {
+    "zh-TW": "繁體中文",
+    "en": "English",
+    "ja": "日本語"
+  },
+  "engines": {
+    "mode": "auto",
+    "offline": { "asr": "faster_whisper", "mt": "ollama" },
+    "hybrid": { "asr": "faster_whisper", "mt": "deepl" },
+    "cloud": { "e2e": "azure_speech_translation", "mt": "deepl" },
+    "options": {
+      "faster_whisper": {
+        "model": "auto",
+        "device": "auto",
+        "compute_type": "auto",
+        "beam_size": 1,
+        "partial_interval_s": 0.8,
+        "allow_download": true
+      },
+      "vad": { "threshold": 0.5, "preroll_ms": 300, "min_speech_ms": 200 },
+      "ollama": {
+        "model": "auto",
+        "host": "http://127.0.0.1:11434",
+        "timeout_s": 10,
+        "retries": 1
+      },
+      "deepl": { "timeout_s": 4, "retries": 1 },
+      "mock": {
+        "cjk_chars_per_s": 5.0,
+        "words_per_s": 2.5,
+        "gap_s": 0.8,
+        "mt_delay_ms": 150
+      }
+    }
+  },
+  "pipeline": {
+    "partial_translate": "auto",
+    "partial_tr_interval_ms": "auto",
+    "context_sentences": 2,
+    "final_silence_ms": 500,
+    "max_segment_s": 12,
+    "max_audience_langs": 5,
+    "cloud_timeout_ms": 4000,
+    "history_size": 50
+  },
+  "audio": {
+    "sample_rate": 16000,
+    "chunk_ms": 100,
+    "device": null,
+    "record": false
+  },
+  "overlay": {
+    "profile": "default",
+    "display_id": null,
+    "visible": true,
+    "keep_on_top_interval_ms": 2000
+  },
+  "profiles": {
+    "default": {
+      "position": {
+        "anchor": "bottom-center",
+        "offset_x_pct": 0,
+        "offset_y_pct": 4,
+        "width_pct": 80
+      },
+      "text": {
+        "font_family": "Microsoft JhengHei, 'Noto Sans TC', 'Noto Sans JP', sans-serif",
+        "font_size_px": 48,
+        "font_weight": 700,
+        "color": "#ffffff",
+        "line_height": 1.3,
+        "align": "center",
+        "max_lines": 2
+      },
+      "readability": {
+        "stroke_color": "#000000",
+        "stroke_width_px": 3,
+        "shadow": "0 2px 6px rgba(0,0,0,0.8)",
+        "box_color": "#000000",
+        "box_opacity": 0.35,
+        "box_padding_px": 12,
+        "box_radius_px": 8
+      },
+      "behavior": {
+        "fade_after_s": 4,
+        "partial_opacity": 0.75,
+        "wrap": "auto"
+      }
+    }
+  },
+  "hotkeys": {
+    "toggle_visible": "Control+Alt+S",
+    "toggle_pause": "Control+Alt+P",
+    "cycle_lang": "Control+Alt+L",
+    "clear": "Control+Alt+C",
+    "toggle_edit": "Control+Alt+E",
+    "font_up": "Control+Alt+Up",
+    "font_down": "Control+Alt+Down"
+  },
+  "font_step_px": 4
+}

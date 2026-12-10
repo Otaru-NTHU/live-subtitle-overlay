@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>字幕層</title>
+<link rel="stylesheet" href="/static/shared/subtitle.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body.preview { background: #2b2f36 repeating-linear-gradient(45deg, #2b2f36 0 40px, #30353d 40px 80px); }
+  #stage { position: fixed; inset: 0; }
+  #stage.hidden .sub-box { opacity: 0; }
+  .sub-box { transition: opacity 0.6s ease; }
+  .sub-box.faded { opacity: 0; }
+
+  /* Position edit mode: grid, safe area, draggable box */
+  body.editing #stage {
+    background-image:
+      linear-gradient(rgba(0,200,255,.25) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,255,.25) 1px, transparent 1px);
+    background-size: 10% 10%;
+    background-color: rgba(0,0,0,.25);
+  }
+  #safe { display: none; position: absolute; inset: 5%; border: 2px dashed rgba(255,200,0,.8); pointer-events: none; }
+  body.editing #safe { display: block; }
+  body.editing .sub-box {
+    pointer-events: auto; cursor: move; opacity: 1 !important;
+    outline: 3px solid #00c8ff; outline-offset: 4px;
+  }
+  .handle { display: none; position: absolute; top: 0; bottom: 0; width: 16px; cursor: ew-resize; background: rgba(0,200,255,.6); }
+  .handle.l { left: -10px; } .handle.r { right: -10px; }
+  body.editing .handle { display: block; }
+  #edit-hint {
+    display: none; position: absolute; top: 2%; left: 50%; transform: translateX(-50%);
+    font: 600 20px "Microsoft JhengHei", sans-serif; color: #fff; background: rgba(0,0,0,.7);
+    padding: 8px 16px; border-radius: 6px; pointer-events: none;
+  }
+  body.editing #edit-hint { display: block; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="safe"></div>
+  <div id="edit-hint">位置編輯模式：拖曳字幕框移動，拉左右邊調整寬度；再按一次快捷鍵儲存</div>
+  <div class="sub-box" id="box">
+    <div class="sub-text empty" id="text"><div class="sub-clip"><div class="sub-inner" id="inner"></div></div></div>
+    <div class="handle l" data-side="l"></div>
+    <div class="handle r" data-side="r"></div>
+  </div>
+</div>
+<script type="module">
+import { applyTextStyle, applyPosition, positionFromRect, renderLines, connect } from "/static/shared/subtitle.js";
+
+const params = new URLSearchParams(location.search);
+const preview = params.has("preview");
+const stage = document.getElementById("stage");
+const box = document.getElementById("box");
+const textEl = document.getElementById("text");
+const inner = document.getElementById("inner");
+
+const SAMPLES = {
+  "zh-TW": "大家好，歡迎來到今天的演講。今天我要介紹即時字幕翻譯系統。",
+  "en": "Hello everyone, welcome to today's talk. Today I will introduce a live subtitle translation system.",
+  "ja": "皆さんこんにちは、本日の講演へようこそ。今日はリアルタイム字幕翻訳システムを紹介します。",
+};
+const EDIT_PLACEHOLDER = "字幕位置預覽 Subtitle position";
+
+let style = null, state = null;
+const lines = new Map(); // id -> line, insertion-ordered
+let fadeTimer = null;
+
+if (preview) document.body.classList.add("preview");
+
+function sampleLines() {
+  const lang = params.get("lang") || state?.projection_lang || "en";
+  return [{ id: 0, status: "final", lang, text: SAMPLES[lang] || SAMPLES.en }];
+}
+
+function render() {
+  if (!style) return;
+  let shown = preview ? sampleLines() : [...lines.values()].slice(-3);
+  if (!shown.length && state?.edit_mode) shown = [{ id: 0, status: "final", lang: "zh-TW", text: EDIT_PLACEHOLDER }];
+  renderLines(inner, shown);
+  textEl.classList.toggle("empty", shown.length === 0);
+  stage.classList.toggle("hidden", !preview && state && !state.visible);
+}
+
+function touchFade() {
+  box.classList.remove("faded");
+  clearTimeout(fadeTimer);
+  const after = style?.behavior.fade_after_s || 0;
+  if (after > 0 && !preview) {
+    fadeTimer = setTimeout(() => {
+      if (state?.edit_mode) return;
+      box.classList.add("faded");
+      lines.clear();
+      setTimeout(render, 700);
+    }, after * 1000);
+  }
+}
+
+function applyStyle() {
+  applyTextStyle(box, style);
+  applyPosition(box, style.position);
+  render();
+}
+
+const ws = connect("/ws/overlay", {
+  onMessage(msg) {
+    switch (msg.type) {
+      case "state": {
+        const wasEditing = state?.edit_mode;
+        state = msg.state;
+        document.body.classList.toggle("editing", state.edit_mode && !preview);
+        if (state.edit_mode !== wasEditing) touchFade();
+        render();
+        break;
+      }
+      case "style": style = msg.style; applyStyle(); break;
+      case "snapshot":
+        if (preview) break;
+        lines.clear();
+        msg.lines.forEach((l) => lines.set(l.id, l));
+        render();
+        break;
+      case "segment":
+        if (preview) break;
+        lines.set(msg.line.id, msg.line);
+        while (lines.size > 3) lines.delete(lines.keys().next().value);
+        render();
+        touchFade();
+        break;
+    }
+  },
+});
+
+// ------------------------------------------------------- edit-mode drag --
+let drag = null;
+box.addEventListener("pointerdown", (ev) => {
+  if (!state?.edit_mode || preview) return;
+  ev.preventDefault();
+  box.setPointerCapture(ev.pointerId);
+  const r = box.getBoundingClientRect();
+  drag = { side: ev.target.dataset.side || null, x: ev.clientX, y: ev.clientY, rect: r };
+});
+box.addEventListener("pointermove", (ev) => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  const W = stage.clientWidth;
+  if (drag.side) {
+    // Resize symmetrically around the center for centered anchors.
+    const centered = style.position.anchor.endsWith("center");
+    const grow = drag.side === "r" ? dx : -dx;
+    const width = Math.max(W * 0.1, Math.min(W, drag.rect.width + grow * (centered ? 2 : 1)));
+    box.style.width = `${(width / W) * 100}%`;
+  } else {
+    box.style.transform = box.style.transform.replace(/ translate\(.*\)$/, "") + ` translate(${dx}px, ${dy}px)`;
+  }
+});
+box.addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = null;
+  const r = box.getBoundingClientRect();
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const widthPct = Math.round((r.width / W) * 1000) / 10;
+  const position = positionFromRect(r, { width: W, height: H }, style.position.anchor, widthPct);
+  ws.send({ type: "update_style", patch: { position } });
+});
+</script>
+</body>
+</html>

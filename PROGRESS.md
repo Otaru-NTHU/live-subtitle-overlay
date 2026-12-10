@@ -1,0 +1,70 @@
+# PROGRESS
+
+## 2026-12-11 — M1 step 2: real engines + hardware presets + hybrid mode（完成）
+
+Done:
+- `core/hw.py` hardware detection; `core/engines/presets.py` tiers (nvidia_high / nvidia_mid /
+  nvidia_low / apple_silicon / cpu) fill `"auto"` engine options and pipeline settings.
+- Engine modes `auto` / `offline` / `hybrid` / `cloud` (`core/engines/setup.py`): unavailable modes fall
+  back toward offline with a reason; live switching from the control panel (segment ids continue).
+- Silero VAD on onnxruntime (model bundled with faster-whisper, no torch); generic streaming wrapper
+  (`engines/asr/streaming.py`: VAD regions, 0.8 s re-decode partials, LocalAgreement, final on 500 ms
+  silence or 12 s); faster-whisper adapter (CUDA DLLs from pip, Traditional-Chinese prompt, full-width
+  punctuation); Ollama adapter (think off, context + glossary in prompt, warm-up); DeepL adapter
+  (keyring key, free/pro endpoint, context). Shared HTTP timeout/retry → `EngineError`.
+- Microphone capture (sounddevice, MME on Windows, resampled to 16 kHz), device picker, level meter,
+  mic error shown in the control panel.
+- `core.tools.fetch_models` (preset-chosen Whisper + Ollama models), `core.tools.set_key`.
+- Fixtures `tests/fixtures/zh_talk.wav` / `en_talk.wav` (Windows TTS) + reference text.
+- Tests: 45 (incl. real Whisper on both fixtures; skipped when the model isn't downloaded).
+
+Measured on this machine (RTX 4080 16 GB, auto → offline, turbo float16 + qwen3:8b, zh_talk.wav real time):
+- Engines ready in 2.5 s when models are cached (first ever load after download: ~60 s).
+- Final translation 0.11–0.25 s after the Chinese final; all 7 sentences correct, Traditional characters.
+- The very first run right after `ollama pull` timed out on the first sentences (cold load); warm-up now
+  loads Whisper first and runs a real-sized translation before audio starts. Re-check on a cold boot.
+
+Not done yet:
+- Japanese fixture (no Japanese TTS voice on this machine; needs a real recording).
+- Latency "說完一句到 final 譯文" end-to-end measurement with a live mic (current number excludes VAD's 500 ms silence wait and ASR decode).
+- DeepL glossary (server-side) — now post-replacement; hotkey editing UI; Playwright tests.
+
+### 需要在實機手動驗證（本步新增）
+- [ ] 用真的麥克風講中文：字幕延遲、未定稿文字閃動程度是否可接受。
+- [ ] 沒有 NVIDIA 的筆電：自動模式選到「混合」或（無 DeepL 金鑰時）「離線」小模型，控制台說明正確。
+- [ ] 開機後第一次啟動（冷啟動）：第一句不逾時。
+
+## 2026-12-11 — M1 step 1: protocol + Segment model + mock engines（完成）
+
+Done:
+- `core/`: FastAPI core, config (defaults + `%APPDATA%/LiveSubtitleOverlay/config.json`), Segment model,
+  engine Protocols + registry, MockASR/MockMT, pipeline state machine (partial→final, rev, throttled
+  partial translation, stale-result drop, context, fan-out, MT failure events), WS hub with
+  `/ws/overlay` `/ws/control` `/ws/audience` (control/overlay loopback-only), append-only SQLite store,
+  `--audio-file` WAV input (any rate/channels → 16 kHz mono).
+- `core/web/`: overlay (anchor/offset/width, 1–3 line clamp, partial opacity, fade, edit mode with drag
+  + width handles, grid and safe area), control panel (pause, show/hide, clear, edit mode, projection
+  language, display picker, last 5 segments, appearance form with live preview, profiles
+  duplicate/export/import, hotkey list, engine events). UI text is Traditional Chinese (Taiwan).
+- `shell/`: Electron overlay window (transparent, `focusable:false`, `skipTaskbar:true`, click-through,
+  `screen-saver` level re-asserted every 2 s, `showInactive`, zoom 1/scaleFactor), control window,
+  tray, global shortcuts, core supervision (restart up to 5×/min; core exits if the shell dies).
+- Tests: 19 pytest (pipeline state machine, hub/protocol through FastAPI, store, audio).
+- Checked on this machine (single 3440×1440 monitor): Electron + mock core starts, control panel live,
+  overlay renders, edit-mode drag saves the position.
+
+Not done yet (next steps):
+- M1 step 2: microphone capture (sounddevice), silero-vad, faster-whisper adapter (LocalAgreement
+  partials), Ollama MT adapter, `core/tools/fetch_models.py`, `tests/fixtures/` recordings.
+- Playwright tests for the control page.
+- Hotkey editing in the control panel (now: edit `hotkeys` in the user config.json).
+
+### 需要在實機手動驗證（雲端／本機自動測試驗證不了）
+- [ ] PowerPoint 放映（單螢幕）時字幕在最上層，滑鼠點擊可以正常換頁（點擊穿透）。
+- [ ] PowerPoint 簡報者檢視＋投影機：字幕出現在投影機那一路，簡報者畫面不受影響。
+- [ ] 放映開始後幾秒內字幕仍在最上層（2 秒重新置頂）。
+- [ ] Acrobat 全螢幕、Edge 全螢幕 PDF、VLC／電影與電視全螢幕影片。
+- [ ] 字幕層出現時不搶焦點：按快捷鍵、切換語言時簡報仍保有鍵盤焦點（方向鍵可換頁）。
+- [ ] 位置編輯模式（Ctrl+Alt+E）：可以拖曳、拉寬度；結束後恢復點擊穿透。
+- [ ] Windows 縮放 100%／150% 雙螢幕：字幕位置與字級（px 以投影機解析度計）正確；控制台預覽比例一致。
+- [ ] 熱插拔投影機：字幕層移到正確螢幕。

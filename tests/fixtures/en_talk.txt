@@ -1,0 +1,6 @@
+Good afternoon everyone, and welcome to National Tsing Hua University.
+Today I will show you a live subtitle translation system.
+While the speaker talks, Whisper recognizes the speech and a language model translates it.
+The subtitles float above PowerPoint or Acrobat in full screen, and the mouse still works.
+The audience can scan a QR code and pick their own language on their phones.
+Thank you, and now I am happy to take your questions.

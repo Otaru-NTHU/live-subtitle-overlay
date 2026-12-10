@@ -2,13 +2,56 @@
   "name": "live-subtitle-overlay-shell",
   "version": "0.1.0",
   "private": true,
-  "description": "Electron shell: overlay window, control window, tray, global shortcuts, core process",
+  "description": "即時語音辨識與翻譯字幕，蓋在全螢幕簡報上",
   "main": "main.js",
   "scripts": {
     "dev": "electron .",
-    "dev:mock": "electron . --mock"
+    "dev:mock": "electron . --mock",
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
-    "electron": "^45.0.0"
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "productName": "即時字幕",
+  "author": "Otaru-NTHU",
+  "build": {
+    "appId": "tw.edu.nthu.otaru.livesubtitle",
+    "productName": "即時字幕",
+    "artifactName": "LiveSubtitle-Setup-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "buildres"
+    },
+    "files": [
+      "main.js",
+      "core-process.js",
+      "preload*.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/core/lso-core",
+        "to": "core"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": "nsis",
+      "icon": "buildres/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "即時字幕",
+      "language": "1028",
+      "installerLanguages": [
+        "zh_TW"
+      ],
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

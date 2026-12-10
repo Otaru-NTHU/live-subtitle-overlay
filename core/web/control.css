@@ -58,3 +58,19 @@ dt { font-family: ui-monospace, Consolas, monospace; }
 .meter { position: relative; height: 10px; border-radius: 5px; border: 1px solid var(--line); overflow: hidden;
   background: linear-gradient(90deg, var(--ok) 0 70%, var(--warn) 70% 90%, var(--danger) 90%); }
 .meter-fill { position: absolute; top: 0; right: 0; bottom: 0; width: 100%; background: var(--bg); transition: width .08s linear; }
+
+.space { justify-content: space-between; align-items: center; }
+.small { font-size: 13px; }
+.small-btn { padding: 2px 10px; font-size: 13px; }
+.assets { list-style: none; margin: 0; padding: 0; }
+.assets li { padding: 8px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.assets .label { font-size: 14px; }
+.assets .detail { font-size: 12px; color: var(--muted); grid-column: 1; }
+.assets .err { font-size: 12px; color: var(--danger); grid-column: 1 / -1; }
+.assets .act { grid-row: 1 / 3; grid-column: 2; }
+.assets .ok { color: var(--ok); font-size: 13px; }
+.assets progress { grid-column: 1 / -1; width: 100%; height: 8px; }
+.assets li.na { opacity: .5; }
+
+.keys { margin: 8px 0 12px; }
+.keys input { flex: 1; min-width: 0; }

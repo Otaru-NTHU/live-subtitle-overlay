@@ -1,5 +1,30 @@
 # PROGRESS
 
+## 2026-12-11 — Windows installer + zh-TW docs (pulled forward from M2)（完成）
+
+Done:
+- `packaging/build.ps1`: PyInstaller one-dir core (`lso-core.exe`, ~265 MB) + electron-builder NSIS installer
+  (`shell/dist/LiveSubtitle-Setup-<ver>.exe`, ~192 MB, per-user, no admin). Shell runs `resources/core/lso-core.exe`
+  when packaged, `uv run` otherwise.
+- CUDA/cuDNN are not bundled (≈1.8 GB). `core/assets.py` downloads the official NVIDIA wheels from PyPI
+  (pinned versions, sha256 checked), extracts only the DLLs into `%APPDATA%/LiveSubtitleOverlay/cuda`;
+  `hw.detect` / faster-whisper look there too. After the download the runtime re-detects hardware and reloads engines.
+- Control panel 「模型與元件」: GPU runtime / Whisper / Ollama model with download buttons and progress;
+  Ollama not installed → link to ollama.com; installed but not running → hint + re-check.
+- Control panel DeepL key field → OS keychain via `set_api_key` (never echoed; validation errors no longer
+  include input values). State exposes only `api_keys: {deepl: bool}`.
+- Docs: `README.md`, `docs/使用說明.md` (colleague install & usage), `docs/測試指南.md` (test layers A–D).
+- Verified on this machine: silent install → app starts bundled core → GPU download (1.2 GB, 46 s) → engines reload on
+  CUDA → translations at ~0.2 s; quitting kills the core; uninstall removes shortcuts, keeps user data. 46 tests pass.
+
+Not verified:
+- Installer on a clean PC without a dev environment (no VC++ runtime / no NVIDIA) — see 測試指南 D5.
+- SmartScreen behavior for the unsigned installer on other PCs.
+
+### 需要在實機手動驗證（本步新增）
+- [ ] 同事電腦（無開發環境）安裝並完成元件下載、成功出字幕。
+- [ ] 無 NVIDIA 顯卡電腦：「GPU 加速元件」顯示「不需要」，自動模式選擇正確。
+
 ## 2026-12-11 — M1 step 2: real engines + hardware presets + hybrid mode（完成）
 
 Done:

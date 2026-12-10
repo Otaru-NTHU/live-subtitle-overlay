@@ -11,3 +11,4 @@ shell/dist/
 *.db
 *.db-wal
 *.db-shm
+build/

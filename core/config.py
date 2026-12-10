@@ -16,7 +16,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+# In the packaged app (PyInstaller) bundled data lives under sys._MEIPASS.
+REPO_ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "default.json"
 APP_DIR_NAME = "LiveSubtitleOverlay"
 

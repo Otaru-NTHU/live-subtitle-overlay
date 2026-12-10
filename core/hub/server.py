@@ -93,7 +93,11 @@ def create_app(runtime: Runtime) -> FastAPI:
                 try:
                     cmd = adapter.validate_json(raw)
                     await handler(ws, cmd)
-                except (ValidationError, ValueError) as exc:
+                except ValidationError as exc:
+                    # Never echo input values back (commands may carry an API key).
+                    detail = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors(include_input=False))
+                    await runtime.hub.send(ws, P.ErrorMsg(message=f"invalid command: {detail}"))
+                except ValueError as exc:
                     await runtime.hub.send(ws, P.ErrorMsg(message=str(exc)))
         except WebSocketDisconnect:
             pass

@@ -49,6 +49,19 @@
     </label>
     <p class="note warn-text hidden" id="mode-note"></p>
     <p class="engine-status" id="engine-status"></p>
+    <div id="keys-block" class="keys">
+      <label class="small" for="deepl-key"><strong>DeepL 金鑰</strong>（混合模式的雲端翻譯用，存在 Windows 認證管理員，不會顯示出來）</label>
+      <div class="row">
+        <input id="deepl-key" type="password" autocomplete="off" placeholder="貼上 DeepL API 金鑰">
+        <button id="deepl-save">儲存</button>
+        <button id="deepl-delete" class="small-btn">刪除</button>
+      </div>
+      <p class="note" id="deepl-status"></p>
+    </div>
+    <div id="assets-block">
+      <div class="row space"><strong class="small">模型與元件</strong><button id="assets-refresh" class="small-btn">重新檢查</button></div>
+      <ul class="assets" id="assets"></ul>
+    </div>
     <div id="mic-block">
       <div class="row">
         <label class="field grow">麥克風
@@ -95,6 +108,7 @@
     <h2>引擎事件</h2>
     <ul id="events"></ul>
     <h2>說明</h2>
+    <p class="note" id="version"></p>
     <p class="note">少數使用「獨佔全螢幕」的影片播放器或遊戲，字幕層蓋不過去。請改用無邊框全螢幕，或在 PowerPoint 內嵌影片播放。</p>
   </section>
 </main>

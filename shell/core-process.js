@@ -5,6 +5,13 @@ const path = require("node:path");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
+// Packaged app: the PyInstaller-built core ships in resources/core/.
+function packagedCore() {
+  if (!process.resourcesPath) return null;
+  const exe = path.join(process.resourcesPath, "core", process.platform === "win32" ? "lso-core.exe" : "lso-core");
+  return fs.existsSync(exe) ? exe : null;
+}
+
 function findUv() {
   if (process.env.LSO_UV) return process.env.LSO_UV;
   const candidates = [];
@@ -32,11 +39,13 @@ class CoreProcess {
   }
 
   start() {
-    const uv = findUv();
-    const args = ["run", "python", "-m", "core.main", "--port", String(this.port), "--parent-pid", String(process.pid), ...this.args];
-    this.onLog(`[shell] starting core: ${uv} ${args.join(" ")}`);
-    this.child = spawn(uv, args, {
-      cwd: REPO_ROOT,
+    const frozen = packagedCore();
+    const coreArgs = ["--port", String(this.port), "--parent-pid", String(process.pid), ...this.args];
+    const cmd = frozen || findUv();
+    const args = frozen ? coreArgs : ["run", "python", "-m", "core.main", ...coreArgs];
+    this.onLog(`[shell] starting core: ${cmd} ${args.join(" ")}`);
+    this.child = spawn(cmd, args, {
+      cwd: frozen ? path.dirname(frozen) : REPO_ROOT,
       env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
       windowsHide: true,
     });

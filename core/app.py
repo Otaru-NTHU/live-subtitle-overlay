@@ -13,7 +13,9 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from core import hw
+from core import __version__, hw
+from core import secrets as secret_store
+from core.assets import AssetManager
 from core.audio.sources import AudioSource, FileSource, SilenceSource
 from core.config import Config
 from core.engines import presets, setup
@@ -81,7 +83,8 @@ class Runtime:
         self.history_size = int(config.get("pipeline.history_size", 50))
         self.overlay_cleared_upto = 0
 
-        self.hardware = hardware or hw.detect()
+        self.cuda_dir = config.user_dir / "cuda"
+        self.hardware = hardware or hw.detect([self.cuda_dir])
         self.preset = presets.choose(self.hardware)
         self.requested_mode = "mock" if mock else str(config.get("engines.mode", "auto"))
         self.mode = "mock" if mock else "offline"
@@ -98,6 +101,16 @@ class Runtime:
         self._audio_task: asyncio.Task | None = None
         self._engine_task: asyncio.Task | None = None
         self._switch_lock = asyncio.Lock()
+        self.assets = AssetManager(
+            config.user_dir,
+            whisper_model=lambda: setup.asr_options("faster_whisper", config, self.preset, self.models_dir)["model"],
+            ollama_model=lambda: setup.mt_options("ollama", config, self.preset)["model"],
+            ollama_host=config.get("engines.options.ollama.host", "http://127.0.0.1:11434"),
+            hardware=lambda: self.hardware,
+            on_change=self._assets_changed,
+        )
+        self._assets_cache: tuple[float, list[P.AssetInfo]] = (0.0, [])
+        self._asset_tasks: set[asyncio.Task] = set()
         self._last_level_at = 0.0
 
     # ------------------------------------------------------------ lifecycle --
@@ -109,6 +122,8 @@ class Runtime:
             {"requested_mode": self.requested_mode, "hardware": self.hardware.to_dict(), "preset": self.preset.tier},
         )
         self.refresh_mic_devices()
+        if not self.mock:
+            await self.assets.refresh_ollama()
         # Load engines in the background so the UI is usable during model loading.
         self._engine_task = asyncio.create_task(self.switch_mode(self.requested_mode), name="engines")
 
@@ -256,6 +271,35 @@ class Runtime:
             await self._stop_audio()
             self._audio_task = asyncio.create_task(self._audio_loop(), name="audio")
 
+    # --------------------------------------------------------------- assets --
+
+    def asset_infos(self, fresh: bool = False) -> list[P.AssetInfo]:
+        if self.mock:
+            return []
+        stamp, cached = self._assets_cache
+        if fresh or time.monotonic() - stamp > 2 or any(a.busy for a in cached):
+            cached = [P.AssetInfo(**vars(a)) for a in self.assets.status()]
+            self._assets_cache = (time.monotonic(), cached)
+        return cached
+
+    async def _assets_changed(self) -> None:
+        self._assets_cache = (0.0, [])
+        await self.broadcast_state()
+
+    async def download_asset(self, asset: str) -> None:
+        ok = await self.assets.download(asset)
+        if not ok:
+            return
+        if asset == "cuda":
+            # New GPU runtime: re-detect, pick the GPU preset, reload engines.
+            self.hardware = hw.detect([self.cuda_dir])
+            self.preset = presets.choose(self.hardware)
+            self._assets_cache = (0.0, [])
+            await self.on_engine_event("config", "core", f"GPU 加速元件已安裝：{self.preset.label}")
+            await self.switch_mode(self.requested_mode)
+        elif self.engine_status == "error":
+            await self.switch_mode(self.requested_mode)
+
     # ------------------------------------------------------------- pipeline --
 
     def compute_targets(self) -> list[str]:
@@ -333,6 +377,9 @@ class Runtime:
             mic_devices=self.mic_devices,
             audio_device=self.audio_device,
             audio_error=self.audio_error,
+            assets=self.asset_infos(),
+            api_keys={} if self.mock else {"deepl": secret_store.has_key("deepl")},
+            app_version=__version__,
             fallback_active=self.fallback_active,
             last_latency_ms=self.last_latency_ms,
             audience_counts=self.hub.audience_counts(),
@@ -462,6 +509,24 @@ class Runtime:
                 await self.select_mic(device)
             case P.RefreshDevices():
                 self.refresh_mic_devices()
+            case P.DownloadAsset(asset=asset):
+                task = asyncio.create_task(self.download_asset(asset), name=f"download-{asset}")
+                self._asset_tasks.add(task)
+                task.add_done_callback(self._asset_tasks.discard)
+                return
+            case P.RefreshAssets():
+                await self.assets.refresh_ollama()
+                self.asset_infos(fresh=True)
+            case P.SetApiKey(engine=engine, key=key):
+                await asyncio.to_thread(secret_store.set_key, engine, key.strip())
+                await self.on_engine_event("config", "core", f"{engine} 金鑰已存入系統鑰匙圈")
+                if self.requested_mode in ("auto", "hybrid") and not self.mock:
+                    self._engine_task = asyncio.create_task(self.switch_mode(self.requested_mode), name="engines")
+            case P.DeleteApiKey(engine=engine):
+                await asyncio.to_thread(secret_store.delete_key, engine)
+                await self.on_engine_event("config", "core", f"{engine} 金鑰已刪除")
+                if not self.mock and self.mode == "hybrid":
+                    self._engine_task = asyncio.create_task(self.switch_mode(self.requested_mode), name="engines")
         await self.broadcast_state()
 
     async def handle_overlay(self, cmd: Any) -> None:

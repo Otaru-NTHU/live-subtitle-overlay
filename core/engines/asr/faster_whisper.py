@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import glob
 import logging
 import os
 import re
@@ -25,16 +24,17 @@ TRADITIONAL_PROMPT = "以下是繁體中文的演講逐字稿。"
 _dll_dirs_added = False
 
 
-def add_cuda_dll_dirs() -> None:
-    """Make the pip-installed CUDA 12 / cuDNN 9 DLLs visible to CTranslate2 on Windows."""
+def add_cuda_dll_dirs(extra: list[Path] | None = None) -> None:
+    """Make the CUDA 12 / cuDNN 9 DLLs (pip packages or the user's download) visible to CTranslate2."""
     global _dll_dirs_added
     if _dll_dirs_added or sys.platform != "win32":
         return
     _dll_dirs_added = True
-    for base in sys.path:
-        for d in glob.glob(os.path.join(base, "nvidia", "*", "bin")):
-            os.add_dll_directory(d)
-            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+    from core.hw import cuda_lib_dirs
+
+    for d in cuda_lib_dirs(extra):
+        os.add_dll_directory(str(d))
+        os.environ["PATH"] = str(d) + os.pathsep + os.environ.get("PATH", "")
 
 
 class FasterWhisperASR(VadChunkedASR):
@@ -48,6 +48,7 @@ class FasterWhisperASR(VadChunkedASR):
         beam_size: int = 1,
         models_dir: str | None = None,
         allow_download: bool = True,
+        cuda_dir: str | None = None,
         **kwargs,
     ):
         super().__init__(**kwargs)
@@ -57,12 +58,13 @@ class FasterWhisperASR(VadChunkedASR):
         self.beam_size = beam_size
         self.models_dir = models_dir
         self.allow_download = allow_download
+        self.cuda_dir = cuda_dir
         self._model = None
         self._language = "zh"
 
     def load(self) -> None:
         if self.device == "cuda":
-            add_cuda_dll_dirs()
+            add_cuda_dll_dirs([Path(self.cuda_dir)] if self.cuda_dir else None)
         from faster_whisper import WhisperModel
 
         self._language = LANG_MAP.get(self.source_lang, self.source_lang.split("-")[0])

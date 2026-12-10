@@ -40,7 +40,7 @@ def device() -> tuple[str, str]:
         return "cpu", "int8"
     from core import hw
 
-    return ("cuda", "float16") if hw.detect().cuda_usable else ("cpu", "int8")
+    return ("cuda", "float16") if hw.detect([Path(models_dir()).parent / "cuda"]).cuda_usable else ("cpu", "int8")
 
 
 pytestmark = pytest.mark.skipif(not whisper_available(), reason=f"Whisper {MODEL} not downloaded")
@@ -56,7 +56,8 @@ async def test_whisper_pipeline_on_fixture(name, lang):
     from core.engines.asr.faster_whisper import FasterWhisperASR
 
     dev, compute = device()
-    asr = FasterWhisperASR(model=MODEL, device=dev, compute_type=compute, models_dir=models_dir(), allow_download=False)
+    asr = FasterWhisperASR(model=MODEL, device=dev, compute_type=compute, models_dir=models_dir(), allow_download=False,
+                           cuda_dir=str(Path(models_dir()).parent / "cuda"))
     segments = {}
     pipeline = Pipeline(
         asr,

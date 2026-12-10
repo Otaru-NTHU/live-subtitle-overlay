@@ -64,15 +64,21 @@ def choose(hw: Hardware) -> Preset:
             note="目前辨識先用 CPU；之後的 mlx-whisper 會改用 Apple 晶片的 GPU。",
         )  # fmt: skip
     strong_cpu = hw.cpu_cores >= 8
+    gpu_hint = (
+        "偵測到 NVIDIA 顯卡，但還沒有 GPU 加速元件：在控制台下載後會改用顯卡，速度快很多。"
+        if hw.nvidia and hw.os != "macos"
+        else ""
+    )
+    label = "NVIDIA 顯卡（GPU 加速元件未安裝，暫用 CPU）" if gpu_hint else "僅 CPU（無 NVIDIA 顯卡）"
     return Preset(
-        "cpu", "僅 CPU（無 NVIDIA 顯卡）", "hybrid",
+        "cpu", label, "hybrid",
         {
             "faster_whisper": {"model": "small" if strong_cpu else "base", "device": "cpu", "compute_type": "int8"},
             "ollama": {"model": "qwen3:1.7b"},
         },
         # Translating every partial with a CPU LLM would starve the finals.
         pipeline={"partial_translate": "off"},
-        note="沒有 NVIDIA 顯卡：辨識用 CPU 小模型，翻譯建議用雲端（混合模式）。",
+        note=gpu_hint or "沒有 NVIDIA 顯卡：辨識用 CPU 小模型，翻譯建議用雲端（混合模式）。",
     )  # fmt: skip
 
 

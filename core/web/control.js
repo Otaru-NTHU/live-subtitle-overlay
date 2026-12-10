@@ -177,6 +177,11 @@ function renderEngine(s) {
   micBlock.classList.toggle("hidden", s.audio_source !== "mic");
   audioNote.classList.toggle("hidden", s.audio_source === "mic");
   audioNote.textContent = s.audio_source === "file" ? "音訊來源：錄音檔（--audio-file）" : "音訊來源：模擬（無聲）";
+  renderAssets(s);
+  $("keys-block").classList.toggle("hidden", !("deepl" in s.api_keys));
+  $("deepl-status").textContent = s.api_keys.deepl ? "✅ 已設定金鑰" : "尚未設定（只用離線模式就不需要）";
+  $("deepl-delete").disabled = !s.api_keys.deepl;
+  $("version").textContent = s.app_version ? `版本 ${s.app_version}` : "";
   const micErr = $("mic-error");
   micErr.textContent = s.audio_error ? `麥克風無法開啟，請改選其他裝置。（${s.audio_error}）` : "";
   micErr.classList.toggle("hidden", !s.audio_error);
@@ -188,6 +193,39 @@ function renderEngine(s) {
       ...s.mic_devices.map((d) => new Option(d.name, d.name, false, d.name === s.audio_device)),
     );
   }
+}
+
+function renderAssets(s) {
+  $("assets-block").classList.toggle("hidden", !s.assets.length);
+  $("assets").replaceChildren(...s.assets.map((a) => {
+    const li = document.createElement("li");
+    li.classList.toggle("na", !a.applicable);
+    const label = Object.assign(document.createElement("span"), { className: "label", textContent: a.label });
+    const detail = Object.assign(document.createElement("span"), { className: "detail", textContent: a.detail });
+    let act;
+    if (a.ready) {
+      act = Object.assign(document.createElement("span"), { className: "ok act", textContent: "✅ 就緒" });
+    } else if (!a.applicable) {
+      act = Object.assign(document.createElement("span"), { className: "act note", textContent: "不需要" });
+    } else if (a.action === "install_ollama") {
+      act = Object.assign(document.createElement("a"), { className: "button act", textContent: "下載 Ollama", href: a.extra.url, target: "_blank", rel: "noopener" });
+    } else if (a.action === "start_ollama") {
+      act = Object.assign(document.createElement("button"), { className: "act", textContent: "已開啟，重新檢查" });
+      act.onclick = () => send({ type: "refresh_assets" });
+    } else {
+      act = Object.assign(document.createElement("button"), { className: "act primary", textContent: a.busy ? "下載中…" : "下載" });
+      act.disabled = a.busy;
+      act.onclick = () => send({ type: "download_asset", asset: a.id });
+    }
+    li.append(label, act, detail);
+    if (a.busy) {
+      const bar = document.createElement("progress");
+      if (a.progress != null) { bar.max = 1; bar.value = a.progress; }
+      li.append(bar);
+    }
+    if (a.error) li.append(Object.assign(document.createElement("span"), { className: "err", textContent: a.error }));
+    return li;
+  }));
 }
 
 function renderLevel(dbfs) {
@@ -226,6 +264,14 @@ $("edit").onclick = () => send({ type: "toggle_edit_mode" });
 $("source-lang").onchange = (e) => send({ type: "set_source_lang", lang: e.target.value });
 $("display").onchange = (e) => send({ type: "select_display", display_id: Number(e.target.value) });
 $("mic").onchange = (e) => send({ type: "select_mic", device: e.target.value || null });
+$("deepl-save").onclick = () => {
+  const key = $("deepl-key").value.trim();
+  if (!key) return;
+  send({ type: "set_api_key", engine: "deepl", key });
+  $("deepl-key").value = "";
+};
+$("deepl-delete").onclick = () => send({ type: "delete_api_key", engine: "deepl" });
+$("assets-refresh").onclick = () => send({ type: "refresh_assets" });
 $("mic-refresh").onclick = () => send({ type: "refresh_devices" });
 $("profile").onchange = (e) => send({ type: "select_profile", profile: e.target.value });
 $("save").onclick = () => { send({ type: "save_style" }); flash("已儲存"); };

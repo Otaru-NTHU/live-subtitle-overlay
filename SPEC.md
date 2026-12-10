@@ -206,6 +206,7 @@ macOS 對應改用 Cmd+Option。
 - 第 2 步完成：麥克風擷取（含音量表、選擇裝置）、Silero VAD、faster-whisper 串流（LocalAgreement）、Ollama、DeepL、硬體偵測與自動模式、混合模式、`fetch_models`、測試錄音（zh／en，由 Windows TTS 產生，日文待補真人錄音）。
 - 下一步：M1 收尾（實機驗收、延遲量測、控制台快捷鍵編輯），之後進 M2。
 - 實機驗收（PowerPoint／Acrobat 全螢幕）尚未進行，清單見 `PROGRESS.md`。
+- 提前完成 M2 的打包項目：Windows 安裝檔（`packaging/build.ps1`），GPU 元件與模型改由控制台按需下載；繁中使用說明與測試指南在 `docs/`。
 
 ## 11. 測試
 - `tests/fixtures/`：中文、英文、日文各一段 1–2 分鐘講稿錄音（含專有名詞），以及對應的參考文字。

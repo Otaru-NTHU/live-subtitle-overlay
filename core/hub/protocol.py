@@ -63,6 +63,21 @@ class HardwareInfo(BaseModel):
     detail: dict[str, Any] = Field(default_factory=dict)
 
 
+class AssetInfo(BaseModel):
+    """A downloadable component (GPU runtime, Whisper model, Ollama model)."""
+
+    id: str
+    label: str
+    applicable: bool = True
+    ready: bool = False
+    detail: str = ""
+    busy: bool = False
+    progress: float | None = None
+    action: str = "download"  # "download" | "install_ollama" | "start_ollama"
+    error: str = ""
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
 class MicDevice(BaseModel):
     name: str
     default: bool = False
@@ -90,6 +105,9 @@ class State(BaseModel):
     mic_devices: list[MicDevice] = Field(default_factory=list)
     audio_device: str | None = None  # None = system default
     audio_error: str = ""  # last microphone failure, cleared when a mic opens
+    assets: list[AssetInfo] = Field(default_factory=list)
+    api_keys: dict[str, bool] = Field(default_factory=dict)  # engine -> key stored (never the key itself)
+    app_version: str = ""
     fallback_active: bool = False
     last_latency_ms: float | None = None
     audience_counts: dict[str, int] = Field(default_factory=dict)
@@ -282,6 +300,28 @@ class RefreshDevices(BaseModel):
     type: Literal["refresh_devices"]
 
 
+class DownloadAsset(BaseModel):
+    type: Literal["download_asset"]
+    asset: Literal["cuda", "whisper", "ollama"]
+
+
+class RefreshAssets(BaseModel):
+    type: Literal["refresh_assets"]
+
+
+class SetApiKey(BaseModel):
+    """Store a cloud engine key in the OS keychain. Never echoed back; state only reports has_key."""
+
+    type: Literal["set_api_key"]
+    engine: Literal["deepl"]
+    key: str = Field(min_length=8, max_length=200)
+
+
+class DeleteApiKey(BaseModel):
+    type: Literal["delete_api_key"]
+    engine: Literal["deepl"]
+
+
 ControlCommand = Annotated[
     SetPaused
     | TogglePaused
@@ -303,7 +343,11 @@ ControlCommand = Annotated[
     | SelectDisplay
     | SetMode
     | SelectMic
-    | RefreshDevices,
+    | RefreshDevices
+    | DownloadAsset
+    | RefreshAssets
+    | SetApiKey
+    | DeleteApiKey,
     Field(discriminator="type"),
 ]
 

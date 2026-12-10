@@ -112,3 +112,24 @@ def test_store_is_append_only(client):
     revs = [r["rev"] for r in rows]
     assert revs == list(range(1, len(revs) + 1))
     assert rows[-1]["status"] == "final"
+
+
+def test_api_key_goes_to_keychain_and_is_never_echoed(client, monkeypatch):
+    from core import secrets as secret_store
+
+    stored = {}
+    monkeypatch.setattr(secret_store, "set_key", lambda engine, value: stored.__setitem__(engine, value))
+    fake = "fake-test-value-0001:fx"
+    with client.websocket_connect("/ws/control") as ws:
+        recv_until(ws, "snapshot")
+        ws.send_text(json.dumps({"type": "set_api_key", "engine": "deepl", "key": fake}))
+        for _ in range(20):
+            raw = ws.receive_text()
+            assert fake not in raw
+            if json.loads(raw)["type"] == "state":
+                break
+        # Rejected value (too short) must not appear in the error either.
+        ws.send_text(json.dumps({"type": "set_api_key", "engine": "deepl", "key": "short1"}))
+        err = recv_until(ws, "error")
+        assert "short1" not in err["message"]
+    assert stored == {"deepl": fake}

@@ -64,6 +64,7 @@ def asr_options(name: str, config: Any, preset: Preset, models_dir: Path) -> dic
     if name == "faster_whisper":
         vad = config.get("engines.options.vad", {}) or {}
         options.setdefault("models_dir", str(models_dir))
+        options.setdefault("cuda_dir", str(models_dir.parent / "cuda"))
         options["vad_threshold"] = vad.get("threshold", 0.5)
         options["preroll_ms"] = vad.get("preroll_ms", 300)
         options["min_speech_ms"] = vad.get("min_speech_ms", 200)

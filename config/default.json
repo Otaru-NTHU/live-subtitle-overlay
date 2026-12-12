@@ -15,8 +15,8 @@
   },
   "engines": {
     "mode": "auto",
-    "offline": { "asr": "faster_whisper", "mt": "ollama" },
-    "hybrid": { "asr": "faster_whisper", "mt": "deepl" },
+    "offline": { "asr": "auto", "mt": "ollama" },
+    "hybrid": { "asr": "auto", "mt": "deepl" },
     "cloud": { "e2e": "azure_speech_translation", "mt": "deepl" },
     "options": {
       "faster_whisper": {
@@ -24,6 +24,11 @@
         "device": "auto",
         "compute_type": "auto",
         "beam_size": 1,
+        "partial_interval_s": 0.8,
+        "allow_download": true
+      },
+      "mlx_whisper": {
+        "model": "auto",
         "partial_interval_s": 0.8,
         "allow_download": true
       },

@@ -183,7 +183,9 @@ function renderEngine(s) {
   $("deepl-delete").disabled = !s.api_keys.deepl;
   $("version").textContent = s.app_version ? `版本 ${s.app_version}` : "";
   const micErr = $("mic-error");
-  micErr.textContent = s.audio_error ? `麥克風無法開啟，請改選其他裝置。（${s.audio_error}）` : "";
+  const permission = s.audio_error && s.audio_error.includes("隱私權");
+  micErr.textContent = !s.audio_error ? ""
+    : permission ? s.audio_error : `麥克風無法開啟，請改選其他裝置。（${s.audio_error}）`;
   micErr.classList.toggle("hidden", !s.audio_error);
   if (s.audio_source === "mic") {
     const mic = $("mic");

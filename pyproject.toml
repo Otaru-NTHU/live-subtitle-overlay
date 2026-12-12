@@ -17,6 +17,7 @@ dependencies = [
 # faster-whisper), so no torch.
 local = [
     "faster-whisper>=1.1",
+    "mlx-whisper>=0.4 ; platform_machine == 'arm64' and sys_platform == 'darwin'",
     "sounddevice>=0.5",
 ]
 # CUDA 12 runtime DLLs for faster-whisper on NVIDIA GPUs (Windows/Linux).

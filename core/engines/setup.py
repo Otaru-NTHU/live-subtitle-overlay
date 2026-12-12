@@ -49,22 +49,30 @@ def resolve_mode(requested: str, preset: Preset, availability: dict[str, tuple[b
     raise EngineError("core", f"no usable mode ({reason})")
 
 
-def engine_names(mode: str, config_engines: dict[str, Any]) -> tuple[str, str]:
+def local_asr_name(config_engines: dict[str, Any], preset: Preset) -> str:
+    """The local ASR engine of offline mode ("auto" -> the hardware preset's choice)."""
+    name = config_engines.get("offline", {}).get("asr", "auto")
+    return preset.asr if name == "auto" else name
+
+
+def engine_names(mode: str, config_engines: dict[str, Any], preset: Preset) -> tuple[str, str]:
     if mode == "mock":
         return "mock", "mock"
     section = config_engines.get(mode, {})
     if mode == "cloud":
         raise EngineError("core", "cloud mode is not implemented yet")
-    return section["asr"], section["mt"]
+    asr = section.get("asr", "auto")
+    return (preset.asr if asr == "auto" else asr), section["mt"]
 
 
 def asr_options(name: str, config: Any, preset: Preset, models_dir: Path) -> dict[str, Any]:
     options = dict(config.get(f"engines.options.{name}", {}) or {})
     options = fill_auto(options, preset.options.get(name, {}))
-    if name == "faster_whisper":
+    if name in registry.STREAMING_ASR:
         vad = config.get("engines.options.vad", {}) or {}
         options.setdefault("models_dir", str(models_dir))
-        options.setdefault("cuda_dir", str(models_dir.parent / "cuda"))
+        if name == "faster_whisper":
+            options.setdefault("cuda_dir", str(models_dir.parent / "cuda"))
         options["vad_threshold"] = vad.get("threshold", 0.5)
         options["preroll_ms"] = vad.get("preroll_ms", 300)
         options["min_speech_ms"] = vad.get("min_speech_ms", 200)
@@ -79,14 +87,15 @@ def mt_options(name: str, config: Any, preset: Preset) -> dict[str, Any]:
 
 
 def build(mode: str, config: Any, preset: Preset, models_dir: Path) -> tuple[ASREngine, MTEngine, str]:
-    asr_name, mt_name = engine_names(mode, config.get("engines", {}))
+    asr_name, mt_name = engine_names(mode, config.get("engines", {}), preset)
     a_opts = asr_options(asr_name, config, preset, models_dir)
     m_opts = mt_options(mt_name, config, preset)
     asr = registry.create_asr(asr_name, a_opts)
     mt = registry.create_mt(mt_name, m_opts)
     detail_parts = []
     if "model" in a_opts:
-        detail_parts.append(f"{asr_name} {a_opts['model']}（{a_opts.get('device', '')}）")
+        device = a_opts.get("device", "gpu" if asr_name == "mlx_whisper" else "")
+        detail_parts.append(f"{asr_name} {a_opts['model']}（{device}）")
     else:
         detail_parts.append(asr_name)
     detail_parts.append(f"{mt_name} {m_opts['model']}" if "model" in m_opts else mt_name)

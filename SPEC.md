@@ -60,7 +60,7 @@
 | 雲端 | e2e（Azure Speech Translation 等） | | 不想吃本機效能；需要網路與費用（M2） |
 
 - 啟動時偵測硬體（`core/hw.py`：作業系統、架構、CPU、記憶體、NVIDIA 顯卡與 VRAM、CUDA 能否使用），對應到等級（`core/engines/presets.py`）：
-  `nvidia_high`（≥10GB：turbo float16＋qwen3:8b，離線）、`nvidia_mid`（6–10GB：turbo int8_float16＋qwen3:4b，離線）、`nvidia_low`（<6GB：建議混合）、`apple_silicon`（目前 CPU 辨識，M4 改 mlx-whisper；離線）、`cpu`（small/base int8、關閉 partial 翻譯；建議混合）。
+  `nvidia_high`（≥10GB：turbo float16＋qwen3:8b，離線）、`nvidia_mid`（6–10GB：turbo int8_float16＋qwen3:4b，離線）、`nvidia_low`（<6GB：建議混合）、`apple_silicon`（mlx-whisper large-v3-turbo＋qwen3:8b／4b；離線）、`cpu`（small/base int8、關閉 partial 翻譯；建議混合）。
 - 設定檔裡值為 `"auto"` 的引擎參數才由預設填入，手動指定的值優先。
 - 選定的模式無法使用時（例如混合模式沒有 DeepL 金鑰）自動往離線退，控制台顯示原因。
 - 控制台可即時切換模式（重新載入引擎，句段編號延續）。
@@ -206,6 +206,7 @@ macOS 對應改用 Cmd+Option。
 - 第 2 步完成：麥克風擷取（含音量表、選擇裝置）、Silero VAD、faster-whisper 串流（LocalAgreement）、Ollama、DeepL、硬體偵測與自動模式、混合模式、`fetch_models`、測試錄音（zh／en，由 Windows TTS 產生，日文待補真人錄音）。
 - 下一步：M1 收尾（實機驗收、延遲量測、控制台快捷鍵編輯），之後進 M2。
 - 實機驗收（PowerPoint／Acrobat 全螢幕）尚未進行，清單見 `PROGRESS.md`。
+- 提前完成 M4 的 Mac 部分（2026-12-12，從原始碼執行，尚未打包）：macOS overlay（`type:'panel'`＋accessory，已在 Chrome／Safari／Keynote 全螢幕驗證）、mlx-whisper adapter（M3 Max：說完到中文 final 0.83s、到英文譯文約 1.4s）、macOS 麥克風權限提示。Mac 打包、簽章、公證仍在 M4。
 - 提前完成 M2 的打包項目：Windows 安裝檔（`packaging/build.ps1`），GPU 元件與模型改由控制台按需下載；繁中使用說明與測試指南在 `docs/`。
 
 ## 11. 測試

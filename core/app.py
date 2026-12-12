@@ -103,7 +103,8 @@ class Runtime:
         self._switch_lock = asyncio.Lock()
         self.assets = AssetManager(
             config.user_dir,
-            whisper_model=lambda: setup.asr_options("faster_whisper", config, self.preset, self.models_dir)["model"],
+            whisper_model=lambda: setup.asr_options(self._local_asr(), config, self.preset, self.models_dir)["model"],
+            whisper_engine=lambda: self._local_asr(),
             ollama_model=lambda: setup.mt_options("ollama", config, self.preset)["model"],
             ollama_host=config.get("engines.options.ollama.host", "http://127.0.0.1:11434"),
             hardware=lambda: self.hardware,
@@ -112,6 +113,9 @@ class Runtime:
         self._assets_cache: tuple[float, list[P.AssetInfo]] = (0.0, [])
         self._asset_tasks: set[asyncio.Task] = set()
         self._last_level_at = 0.0
+
+    def _local_asr(self) -> str:
+        return setup.local_asr_name(self.config.get("engines", {}), self.preset)
 
     # ------------------------------------------------------------ lifecycle --
 
@@ -221,12 +225,19 @@ class Runtime:
 
     async def _audio_loop(self) -> None:
         first = True
+        source = self.make_source()
         try:
-            async for chunk in self.make_source().chunks():
+            async for chunk in source.chunks():
                 if first and self.audio_error:
                     first, self.audio_error = False, ""
                     await self.broadcast_state()
                 first = False
+                issue = getattr(source, "issue", "")
+                if issue != self.audio_error:  # e.g. macOS mic permission (zeros, no error)
+                    self.audio_error = issue
+                    if issue:
+                        await self.on_engine_event("audio_error", "audio", issue)
+                    await self.broadcast_state()
                 if self.pipeline:
                     await self.pipeline.feed(chunk)
                 await self._maybe_send_level(chunk)

@@ -13,6 +13,10 @@ const argValue = (name) => {
 const PORT = Number(argValue("--port") || process.env.LSO_PORT || 8765);
 const BASE = `http://127.0.0.1:${PORT}`;
 const KEEP_ON_TOP_MS = 2000;
+const IS_MAC = process.platform === "darwin";
+// macOS: run as an accessory app (menu-bar icon only, no Dock icon) so the overlay can
+// float over other apps' fullscreen Spaces. --dock keeps a regular Dock app for debugging.
+const MAC_DOCK = argv.includes("--dock");
 
 const HOTKEY_COMMANDS = {
   toggle_visible: { type: "toggle_visible" },
@@ -60,6 +64,8 @@ function createOverlay() {
   const d = targetDisplay();
   overlay = new BrowserWindow({
     ...d.bounds,
+    // macOS: a non-activating NSPanel can sit above other apps' fullscreen Spaces.
+    ...(IS_MAC ? { type: "panel" } : {}),
     transparent: true,
     backgroundColor: "#00000000",
     frame: false,
@@ -76,20 +82,39 @@ function createOverlay() {
     webPreferences: { backgroundThrottling: false },
   });
   overlay.setIgnoreMouseEvents(true, { forward: true });
-  overlay.setAlwaysOnTop(true, "screen-saver");
-  if (process.platform === "darwin") {
+  pinOverlay();
+  if (IS_MAC && MAC_DOCK) {
+    // Regular (Dock) app: Electron must briefly make it a UIElement for this to stick.
     overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   }
   overlay.webContents.on("did-finish-load", () => applyZoom());
   overlay.loadURL(`${BASE}/overlay`);
-  overlay.once("ready-to-show", () => overlay.showInactive());
+  overlay.once("ready-to-show", () => {
+    overlay.showInactive();
+    if (IS_MAC) {
+      console.log(
+        `[shell] overlay: type=panel allWorkspaces=${overlay.isVisibleOnAllWorkspaces()} ` +
+        `alwaysOnTop=${overlay.isAlwaysOnTop()} activationPolicy=${MAC_DOCK ? "regular" : "accessory"}`,
+      );
+    }
+  });
 
   // PowerPoint slideshows can grab the top of the z-order: re-assert regularly.
   setInterval(() => {
     if (!overlay || overlay.isDestroyed()) return;
-    overlay.setAlwaysOnTop(true, "screen-saver");
+    pinOverlay();
     overlay.moveTop();
   }, KEEP_ON_TOP_MS);
+}
+
+function pinOverlay() {
+  overlay.setAlwaysOnTop(true, "screen-saver");
+  if (IS_MAC && !MAC_DOCK) {
+    // Join every Space, including other apps' fullscreen Spaces (Keynote, Chrome, Safari).
+    // The app is already an accessory (no Dock icon), so Electron need not flip the
+    // process type back and forth, which would flash the Dock icon every 2 s.
+    overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  }
 }
 
 function applyZoom() {
@@ -118,6 +143,7 @@ function setEditMode(on) {
 function showControl() {
   if (control && !control.isDestroyed()) {
     control.show();
+    if (IS_MAC) app.focus({ steal: true }); // accessory apps are not activated by show()
     control.focus();
     return;
   }
@@ -128,6 +154,7 @@ function showControl() {
     autoHideMenuBar: true,
   });
   control.loadURL(`${BASE}/control`);
+  if (IS_MAC) app.focus({ steal: true });
   control.on("close", (e) => {
     if (!quitting) {
       e.preventDefault();
@@ -220,6 +247,7 @@ function connectControl() {
 
 // ---------------------------------------------------------------- app --
 app.whenReady().then(async () => {
+  if (IS_MAC && !MAC_DOCK) app.setActivationPolicy("accessory");
   tray = new Tray(trayIcon());
   tray.on("click", showControl);
   updateTray();

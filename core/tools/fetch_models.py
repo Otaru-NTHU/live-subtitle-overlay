@@ -21,18 +21,26 @@ from core.config import Config
 from core.engines import presets
 
 
-def preset_choice(config: Config) -> tuple[presets.Preset, str, str]:
+def preset_choice(config: Config) -> tuple[presets.Preset, str, str, str]:
+    from core.engines.setup import local_asr_name
+
     preset = presets.choose(hw.detect())
-    fw = presets.fill_auto(config.get("engines.options.faster_whisper", {}) or {}, preset.options["faster_whisper"])
+    asr = local_asr_name(config.get("engines", {}) or {}, preset)
+    wh = presets.fill_auto(config.get(f"engines.options.{asr}", {}) or {}, preset.options.get(asr, {}))
     ol = presets.fill_auto(config.get("engines.options.ollama", {}) or {}, preset.options["ollama"])
-    return preset, fw["model"], ol["model"]
+    return preset, asr, wh["model"], ol["model"]
 
 
-def fetch_whisper(model: str, models_dir: str) -> None:
-    from faster_whisper.utils import download_model
+def fetch_whisper(model: str, models_dir: str, engine: str = "faster_whisper") -> None:
+    print(f"下載 Whisper 模型 {model}（{engine}）→ {models_dir}")
+    if engine == "mlx_whisper":
+        from core.engines.asr.mlx_whisper import model_path
 
-    print(f"下載 Whisper 模型 {model} → {models_dir}")
-    path = download_model(model, cache_dir=models_dir)
+        path = model_path(model, models_dir, allow_download=True)
+    else:
+        from faster_whisper.utils import download_model
+
+        path = download_model(model, cache_dir=models_dir)
     print(f"  完成：{path}")
 
 
@@ -78,19 +86,19 @@ def main() -> None:
     args = p.parse_args()
 
     config = Config()
-    preset, whisper_model, ollama_model = preset_choice(config)
+    preset, asr_engine, whisper_model, ollama_model = preset_choice(config)
     whisper_model = args.whisper or whisper_model
     ollama_model = args.ollama or ollama_model
     print(json.dumps(hw.detect().to_dict(), ensure_ascii=False))
     print(f"硬體等級：{preset.label}；建議模式：{preset.recommended_mode}")
-    print(f"Whisper：{whisper_model}；Ollama：{ollama_model}")
+    print(f"Whisper：{whisper_model}（{asr_engine}）；Ollama：{ollama_model}")
     if args.list:
         return
 
     models_dir = str(config.user_dir / "models")
     ok = True
     if not args.skip_whisper:
-        fetch_whisper(whisper_model, models_dir)
+        fetch_whisper(whisper_model, models_dir, asr_engine)
     if not args.skip_ollama:
         ok = fetch_ollama(ollama_model, config.get("engines.options.ollama.host", "http://127.0.0.1:11434"))
     sys.exit(0 if ok else 1)

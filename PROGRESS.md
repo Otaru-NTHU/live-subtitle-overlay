@@ -1,5 +1,54 @@
 # PROGRESS
 
+## 2026-12-12 — macOS (Apple Silicon) from source: overlay over fullscreen Spaces + mlx-whisper (M4 pulled forward)（完成）
+
+Done:
+- `shell/main.js` (macOS only): overlay is a non-activating `type:'panel'`; app runs with activation policy
+  `accessory` (menu-bar icon, no Dock icon) so `setVisibleOnAllWorkspaces(true, {visibleOnFullScreen:true})`
+  sticks on other apps' fullscreen Spaces; re-asserted every 2 s with `skipTransformProcessType` (no Dock flicker).
+  `--dock` keeps a regular Dock app for debugging. Control window is activated with `app.focus({steal:true})`.
+  Startup log prints `allWorkspaces=true alwaysOnTop=true`.
+- `core/engines/asr/mlx_whisper.py`: mlx-whisper adapter on the same `VadChunkedASR` / LocalAgreement wrapper;
+  every MLX call on one dedicated thread. Shared Whisper text helpers moved to `asr/whisper_text.py`.
+- `apple_silicon` preset → `mlx_whisper` large-v3-turbo (+ qwen3:8b with ≥24 GB RAM). `engines.offline.asr` /
+  `engines.hybrid.asr` are now `"auto"` = the preset's local ASR; an explicit name still wins.
+  Control panel 「模型與元件」 and `fetch_models` download the mlx model on Apple Silicon.
+- `mlx-whisper` added to the `local` extra (darwin/arm64 only; pulls torch, ≈1 GB).
+- Microphone on macOS: device list via Core Audio. A denied permission gives digital silence instead of an
+  error, so 2 s of exact zeros now shows a 「系統設定 › 隱私權與安全性 › 麥克風」 hint in the control panel.
+- `core/tools/bench_asr.py`: real-time fixture benchmark (latency, CER, optional MT).
+- Setup on this Mac: Homebrew prefix is not writable by this user, so uv (astral installer) and Node 26 LTS
+  (nodejs.org tarball, SHA-256 checked) live in `~/.local`. Run from Terminal with `export PATH=~/.local/bin:$PATH`.
+- Tests: 53 pass (incl. real faster-whisper and mlx-whisper on zh/en fixtures).
+
+Measured on this machine (MacBook Pro M3 Max, 96 GB, `zh_talk.wav` fed in real time, 7 sentences):
+
+| | mlx large-v3-turbo (GPU) | faster-whisper small CPU int8 (old preset) | faster-whisper turbo CPU int8 |
+|---|---|---|---|
+| speech end → zh final (incl. 500 ms silence) | **0.83 s** | 1.72 s | 7.95 s |
+| decode per pass | 0.36 s | 0.94 s | 4.56 s |
+| first partial | 1.0 s | 1.6 s | 5.2 s |
+| CER | 0.6 % (講者→講著) | 0.0 % | 1.2 % |
+| load (cached) | 2.4–3.9 s | 1.6 s | 5.8 s |
+
+- With Ollama qwen3:8b (zh→en): MT 0.56 s per sentence; speech end → final English ≈ 1.4 s (SPEC offline target ≤ 3 s).
+- The fixture is clean TTS, so it cannot separate small vs turbo accuracy; judge on a real voice.
+
+Verified by hand on this Mac (2026-12-12):
+- [x] Overlay above Chrome fullscreen, Safari fullscreen and Keynote playback; clicks and arrow keys still reach
+      the presentation; subtitles stay when swiping between Spaces.
+- [x] Launched from Terminal.app: macOS asked for microphone access for 終端機; Core Audio device list, level meter
+      and live zh→en subtitles worked.
+
+### 需要在實機手動驗證（本步新增）
+- [ ] 會場投影機／第二螢幕：字幕出現在投影機那一路、位置與字級正確（Retina 縮放 + 外接螢幕）。
+- [ ] Keynote 簡報者顯示器模式（講者畫面在筆電、投影片在投影機）。
+- [ ] PowerPoint for Mac 放映、預覽程式（Preview）全螢幕 PDF。
+- [ ] 快捷鍵 Cmd+Option+S/P/L/C/E 在全螢幕簡報中可用，且不搶走簡報的鍵盤焦點。
+- [ ] 位置編輯模式（Cmd+Option+E）在全螢幕 Space 上可以拖曳，結束後恢復穿透。
+- [ ] 會場實際收音（現場麥克風／講者音量）下的辨識率與延遲；長時間（1 小時）執行的溫度與記憶體。
+- [ ] 冷開機後第一次啟動：mlx 模型與 Ollama 載入時間、第一句不逾時。
+
 ## 2026-12-11 — Windows installer + zh-TW docs (pulled forward from M2)（完成）
 
 Done:

@@ -22,6 +22,7 @@ class Preset:
     options: dict[str, dict[str, Any]]
     pipeline: dict[str, Any] = field(default_factory=dict)
     note: str = ""
+    asr: str = "faster_whisper"  # local ASR engine used where config says "auto"
 
 
 def choose(hw: Hardware) -> Preset:
@@ -56,12 +57,14 @@ def choose(hw: Hardware) -> Preset:
         return Preset(
             "apple_silicon", "Apple Silicon", "offline",
             {
-                # mlx-whisper adapter arrives with M4; CPU int8 until then.
+                "mlx_whisper": {"model": "large-v3-turbo"},
+                # Only used if config pins faster_whisper: it has no Metal backend on macOS.
                 "faster_whisper": {"model": "small", "device": "cpu", "compute_type": "int8"},
                 "ollama": {"model": "qwen3:8b" if big else "qwen3:4b"},
             },
             pipeline={"partial_tr_interval_ms": 1200},
-            note="目前辨識先用 CPU；之後的 mlx-whisper 會改用 Apple 晶片的 GPU。",
+            note="辨識用 mlx-whisper（Apple 晶片 GPU）。",
+            asr="mlx_whisper",
         )  # fmt: skip
     strong_cpu = hw.cpu_cores >= 8
     gpu_hint = (

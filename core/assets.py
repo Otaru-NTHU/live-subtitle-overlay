@@ -74,10 +74,12 @@ class AssetManager:
         ollama_host: str,
         hardware: Callable[[], hw.Hardware],
         on_change: Callable[[], Awaitable[None]],
+        whisper_engine: Callable[[], str] = lambda: "faster_whisper",
     ):
         self.cuda_dir = user_dir / "cuda"
         self.models_dir = user_dir / "models"
         self.whisper_model = whisper_model
+        self.whisper_engine = whisper_engine
         self.ollama_model = ollama_model
         self.ollama_host = ollama_host.rstrip("/")
         self.hardware = hardware
@@ -103,6 +105,11 @@ class AssetManager:
 
     def whisper_ready(self, model: str) -> bool:
         try:
+            if self.whisper_engine() == "mlx_whisper":
+                from core.engines.asr.mlx_whisper import model_path
+
+                model_path(model, str(self.models_dir), allow_download=False)
+                return True
             from faster_whisper.utils import download_model
 
             download_model(model, local_files_only=True, cache_dir=str(self.models_dir))
@@ -121,7 +128,8 @@ class AssetManager:
         out.append(cuda)
 
         model = self.whisper_model()
-        whisper = AssetStatus("whisper", f"語音辨識模型（Whisper {model}）")
+        flavor = "MLX Whisper" if self.whisper_engine() == "mlx_whisper" else "Whisper"
+        whisper = AssetStatus("whisper", f"語音辨識模型（{flavor} {model}）")
         whisper.ready = self.whisper_ready(model)
         whisper.detail = "已下載" if whisper.ready else "尚未下載（第一次啟動時也會自動下載）"
         out.append(whisper)
@@ -232,10 +240,16 @@ class AssetManager:
         staging.rename(self.cuda_dir)
 
     async def _download_whisper(self) -> None:
-        from faster_whisper.utils import download_model
-
         model = self.whisper_model()
-        task = asyncio.create_task(asyncio.to_thread(download_model, model, cache_dir=str(self.models_dir)))
+        if self.whisper_engine() == "mlx_whisper":
+            from core.engines.asr.mlx_whisper import model_path
+
+            job = asyncio.to_thread(model_path, model, str(self.models_dir), True)
+        else:
+            from faster_whisper.utils import download_model
+
+            job = asyncio.to_thread(download_model, model, cache_dir=str(self.models_dir))
+        task = asyncio.create_task(job)
         while not task.done():
             mb = dir_size(self.models_dir) >> 20
             await self._progress("whisper", None, f"下載中（模型資料夾 {mb} MB）")

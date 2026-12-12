@@ -43,7 +43,20 @@ def device() -> tuple[str, str]:
     return ("cuda", "float16") if hw.detect([Path(models_dir()).parent / "cuda"]).cuda_usable else ("cpu", "int8")
 
 
-pytestmark = pytest.mark.skipif(not whisper_available(), reason=f"Whisper {MODEL} not downloaded")
+def mlx_available() -> bool:
+    try:
+        from core.engines.asr.mlx_whisper import model_path
+
+        import mlx_whisper  # noqa: F401
+
+        model_path(MODEL, models_dir(), allow_download=False)
+        return True
+    except Exception:
+        return False
+
+
+needs_fw = pytest.mark.skipif(not whisper_available(), reason=f"Whisper {MODEL} not downloaded")
+needs_mlx = pytest.mark.skipif(not mlx_available(), reason=f"mlx-whisper {MODEL} not available (Apple Silicon only)")
 
 
 def similarity(a: str, b: str) -> float:
@@ -51,6 +64,7 @@ def similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, strip(a), strip(b)).ratio()
 
 
+@needs_fw
 @pytest.mark.parametrize("name, lang", [("zh_talk", "zh-TW"), ("en_talk", "en")])
 async def test_whisper_pipeline_on_fixture(name, lang):
     from core.engines.asr.faster_whisper import FasterWhisperASR
@@ -58,6 +72,19 @@ async def test_whisper_pipeline_on_fixture(name, lang):
     dev, compute = device()
     asr = FasterWhisperASR(model=MODEL, device=dev, compute_type=compute, models_dir=models_dir(), allow_download=False,
                            cuda_dir=str(Path(models_dir()).parent / "cuda"))
+    await check_pipeline(asr, name, lang)
+
+
+@needs_mlx
+@pytest.mark.parametrize("name, lang", [("zh_talk", "zh-TW"), ("en_talk", "en")])
+async def test_mlx_whisper_pipeline_on_fixture(name, lang):
+    from core.engines.asr.mlx_whisper import MlxWhisperASR
+
+    asr = MlxWhisperASR(model=MODEL, models_dir=models_dir(), allow_download=False)
+    await check_pipeline(asr, name, lang)
+
+
+async def check_pipeline(asr, name, lang):
     segments = {}
     pipeline = Pipeline(
         asr,

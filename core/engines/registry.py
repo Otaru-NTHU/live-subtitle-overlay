@@ -12,7 +12,10 @@ from core.engines.base import ASREngine, EngineError, MTEngine
 ASR_ENGINES: dict[str, str] = {
     "mock": "core.engines.mock:MockASR",
     "faster_whisper": "core.engines.asr.faster_whisper:FasterWhisperASR",
+    "mlx_whisper": "core.engines.asr.mlx_whisper:MlxWhisperASR",
 }
+# ASR engines built on VadChunkedASR: they take the VAD / segmenting options.
+STREAMING_ASR = {"faster_whisper", "mlx_whisper"}
 MT_ENGINES: dict[str, str] = {
     "mock": "core.engines.mock:MockMT",
     "ollama": "core.engines.mt.ollama:OllamaMT",

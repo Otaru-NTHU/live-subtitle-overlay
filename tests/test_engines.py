@@ -73,6 +73,32 @@ def test_explicit_cloud_falls_back_with_note():
     assert choice.effective == "hybrid" and "雲端" in choice.note
 
 
+def test_apple_silicon_preset_uses_mlx_whisper_turbo():
+    p = choose(hw(os="macos", arch="arm64", ram_mb=32000))
+    assert p.asr == "mlx_whisper"
+    assert p.options["mlx_whisper"] == {"model": "large-v3-turbo"}
+    assert choose(hw(cpu_cores=4)).asr == "faster_whisper"
+
+
+def test_auto_asr_resolves_to_preset_engine_and_explicit_wins():
+    mac = choose(hw(os="macos", arch="arm64", ram_mb=32000))
+    engines = {"offline": {"asr": "auto", "mt": "ollama"}, "hybrid": {"asr": "faster_whisper", "mt": "deepl"}}
+    assert setup.engine_names("offline", engines, mac) == ("mlx_whisper", "ollama")
+    assert setup.engine_names("hybrid", engines, mac) == ("faster_whisper", "deepl")
+    assert setup.local_asr_name(engines, mac) == "mlx_whisper"
+
+
+def test_mlx_whisper_gets_vad_and_segmenting_options(tmp_path):
+    from core.config import Config
+
+    mac = choose(hw(os="macos", arch="arm64", ram_mb=32000))
+    opts = setup.asr_options("mlx_whisper", Config(user_dir=tmp_path), mac, tmp_path / "models")
+    assert opts["model"] == "large-v3-turbo"
+    assert opts["models_dir"] == str(tmp_path / "models")
+    assert {"vad_threshold", "final_silence_ms", "max_segment_s", "partial_interval_s"} <= opts.keys()
+    assert "cuda_dir" not in opts
+
+
 # --------------------------------------------------- streaming / VAD ---
 
 

@@ -17,6 +17,13 @@ from core.engines.base import EngineError
 
 log = logging.getLogger(__name__)
 SAMPLE_RATE = 16000
+# macOS hands out digital silence (exact zeros) instead of an error when the app
+# that launched us has no microphone permission. Real microphones never do that.
+MAC_SILENT_S = 2.0
+MAC_PERMISSION_HINT = (
+    "沒有收到任何聲音：macOS 可能沒有允許麥克風權限。請到「系統設定 › 隱私權與安全性 › 麥克風」"
+    "允許啟動本程式的 App（從終端機啟動時是「終端機」），然後重新啟動本程式。"
+)
 
 
 def _preferred_hostapi(sd) -> int | None:
@@ -71,6 +78,7 @@ class MicSource:
     def __init__(self, device: str | None = None, chunk_ms: int = 100):
         self.device = device
         self.chunk_ms = chunk_ms
+        self.issue = ""  # non-fatal problem to show in the control panel (e.g. macOS permission)
 
     async def chunks(self) -> AsyncIterator[bytes]:
         try:
@@ -106,9 +114,18 @@ class MicSource:
         except Exception as exc:
             raise EngineError("audio", f"cannot open microphone {info['name']}: {exc}") from exc
         log.info("microphone: %s @ %d Hz", info["name"], rate)
+        zero_s, heard = 0.0, False
         with stream:
             while True:
                 data = await queue.get()
+                if not heard:
+                    if np.any(data):
+                        heard, self.issue = True, ""
+                    else:
+                        zero_s += len(data) / rate
+                        if sys.platform == "darwin" and zero_s >= MAC_SILENT_S and not self.issue:
+                            log.warning("microphone delivers only zeros: macOS permission denied?")
+                            self.issue = MAC_PERMISSION_HINT
                 pcm = np.clip(resample(data, rate), -1.0, 1.0)
                 yield (pcm * 32767).astype("<i2").tobytes()
 

@@ -4,22 +4,23 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
 from core.engines.asr.streaming import VadChunkedASR
+from core.engines.asr.whisper_text import (  # noqa: F401  (re-exported)
+    LANG_MAP,
+    TRADITIONAL_PROMPT,
+    fullwidth_punct,
+    make_prompt,
+    whisper_lang,
+)
 from core.engines.base import EngineError
 
 log = logging.getLogger(__name__)
 logging.getLogger("faster_whisper").setLevel(logging.WARNING)  # one INFO line per decode
-
-# Whisper language codes for our BCP-47-ish tags.
-LANG_MAP = {"zh-TW": "zh", "zh-CN": "zh", "zh": "zh", "en": "en", "ja": "ja", "ko": "ko"}
-# Whisper tends to write Simplified Chinese; a Traditional prompt steers it.
-TRADITIONAL_PROMPT = "以下是繁體中文的演講逐字稿。"
 
 _dll_dirs_added = False
 
@@ -67,7 +68,7 @@ class FasterWhisperASR(VadChunkedASR):
             add_cuda_dll_dirs([Path(self.cuda_dir)] if self.cuda_dir else None)
         from faster_whisper import WhisperModel
 
-        self._language = LANG_MAP.get(self.source_lang, self.source_lang.split("-")[0])
+        self._language = whisper_lang(self.source_lang)
         kwargs = dict(device=self.device, compute_type=self.compute_type, download_root=self.models_dir)
         try:
             self._model = WhisperModel(self.model_name, local_files_only=True, **kwargs)
@@ -86,12 +87,7 @@ class FasterWhisperASR(VadChunkedASR):
         log.info("faster-whisper ready: %s on %s/%s", self.model_name, self.device, self.compute_type)
 
     def make_prompt(self) -> str:
-        parts = []
-        if self.source_lang == "zh-TW":
-            parts.append(TRADITIONAL_PROMPT)
-        if self.hints:
-            parts.append("、".join(self.hints))
-        return " ".join(parts)
+        return make_prompt(self.source_lang, self.hints)
 
     def transcribe(self, audio: np.ndarray, prompt: str) -> str:
         if self._model is None:
@@ -109,15 +105,6 @@ class FasterWhisperASR(VadChunkedASR):
         cjk = self._language in ("zh", "ja", "ko")
         text = ("" if cjk else " ").join(s.text.strip() for s in segments).strip()
         return fullwidth_punct(text) if self._language == "zh" else text
-
-
-_HALF_TO_FULL = {",": "，", "?": "？", "!": "！", ":": "：", ";": "；"}
-_CJK_PUNCT = re.compile(r"(?<=[㐀-鿿豈-﫿])([,?!:;])|([,?!:;])(?=[㐀-鿿])")
-
-
-def fullwidth_punct(text: str) -> str:
-    """Whisper writes ASCII punctuation in Chinese; use full-width next to CJK characters."""
-    return _CJK_PUNCT.sub(lambda m: _HALF_TO_FULL[m.group(1) or m.group(2)], text)
 
 
 def default_models_dir() -> Path:
